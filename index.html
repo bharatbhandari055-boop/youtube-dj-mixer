@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>YouTube DJ mixer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#191416;--panel:#282023;--line:#4b3d42;--ink:#fbf3ee;--dim:#c5b3b1;--a:#ff7a59;--b:#66c7f4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;padding-bottom:190px}
+button,input,select{font:inherit;color:inherit}
+button,select,input:not([type=range]):not([type=checkbox]){min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:0 12px}
+button{cursor:pointer;font-weight:600}button:hover{border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input[type=range]{width:100%;height:44px;margin:0}
+[hidden]{display:none!important}
+header,main{max-width:1240px;margin:auto;padding:16px}
+h1{font-size:32px;line-height:1.05;font-weight:800;margin:0 0 12px}h2{font-size:20px;margin:0}
+form{display:flex;gap:8px;flex-wrap:wrap}form input{flex:1 1 260px}
+#msg{min-height:24px;margin:8px 0 0;color:var(--dim)}#msg.bad{color:#ffc09f}
+.note{background:#4a3320;border-radius:8px;padding:10px 12px;margin:12px 0 0}
+#decks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.deck{background:var(--panel);border-radius:12px;overflow:hidden;border-top:6px solid var(--c)}
+.deck button,.deck select{background:var(--bg)}
+.A{--c:var(--a)}.B{--c:var(--b)}
+.screen{aspect-ratio:16/9;min-height:200px;width:100%;background:#000}.screen iframe,.screen>div{width:100%;height:100%;display:block;border:0}
+.in{padding:12px 14px 14px;display:grid;gap:8px}
+.name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.name b{color:var(--c);font-weight:800;margin-inline-end:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>button{flex:1 1 auto}
+.deck .play{background:var(--c);color:#191416;border-color:var(--c);min-width:92px}
+.deck input,.tag{accent-color:var(--c)}
+.lab{display:grid;grid-template-columns:64px minmax(0,1fr) 92px;gap:8px;align-items:center;font-size:14px;color:var(--dim)}.lab output{text-align:right;font-variant-numeric:tabular-nums}
+.deck button.on{background:var(--c);color:#191416}
+#list{margin-top:28px}.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.bar input{flex:1 1 200px}
+ol{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:80px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line);content-visibility:auto;contain-intrinsic-size:62px}
+li img{width:80px;height:45px;object-fit:cover;border-radius:4px;background:var(--panel);display:block}
+li p{margin:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}li small{color:var(--dim);font-size:13px}
+li.bad p{text-decoration:line-through;color:var(--dim)}
+li .row{flex-wrap:nowrap}li button{width:44px;padding:0;font-weight:800;color:#191416}li button.A{background:var(--a)}li button.B{background:var(--b)}
+#mix{position:fixed;inset:auto 0 0;background:#33282c;border-top:1px solid var(--line);padding:8px 16px calc(10px + env(safe-area-inset-bottom))}
+#mix>div{max-width:860px;margin:auto}.x{display:grid;grid-template-columns:28px minmax(0,1fr) 28px;gap:8px;align-items:center;text-align:center;font-weight:800;font-size:22px}
+#mix .row{justify-content:center}#mix .row>button{flex:0 1 auto}#go{background:var(--ink);color:#191416}
+label.ck{display:flex;gap:8px;align-items:center;min-height:44px}.ck input{width:22px;height:22px;accent-color:var(--a)}
+@media(max-width:640px){#decks{grid-template-columns:minmax(0,1fr)}h1{font-size:28px}.screen{aspect-ratio:auto;height:200px}}
+</style>
+</head>
+<body>
+<header>
+<h1>YouTube DJ mixer</h1>
+<form id="add"><input id="url" aria-label="YouTube playlist or video link" placeholder="Paste a YouTube playlist or video link" autocomplete="off"><button>Add songs</button></form>
+<p id="msg" role="status">The playlist must be Public or Unlisted on YouTube.</p>
+<p class="note" id="note" hidden></p>
+</header>
+<main>
+<div id="decks"></div>
+<section id="list">
+<div class="bar"><h2 id="count">Songs</h2><input id="find" aria-label="Search songs" placeholder="Search songs"><button id="shuffle">Shuffle</button><button id="clear">Clear list</button></div>
+<ol id="songs"></ol>
+</section>
+</main>
+<div id="mix"><div>
+<div class="x"><span style="color:var(--a)">A</span><input type="range" id="xf" min="0" max="100" value="0" aria-label="Crossfader, A to B"><span style="color:var(--b)">B</span></div>
+<div class="row"><button id="go">Mix to B</button>
+<select id="secs" aria-label="Fade length"><option value="2">2 sec</option><option value="5">5 sec</option><option value="8" selected>8 sec</option><option value="12">12 sec</option><option value="20">20 sec</option></select>
+<label class="ck"><input type="checkbox" id="auto">Auto DJ</label></div>
+</div></div>
+<script>
+{
+const $=i=>document.getElementById(i),KEY='ytdj1';
+let store={songs:[],cues:{}};
+try{Object.assign(store,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
+const say=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':''};
+const mmss=s=>{s=Math.max(0,s|0);return (s/60|0)+':'+String(s%60).padStart(2,'0')};
+const D={};let fade=null,pos=0,importing=false;
+
+$('decks').innerHTML=['A','B'].map(k=>`<section class="deck ${k}" id="d${k}" aria-label="Deck ${k}"><div class="screen"><div id="yt${k}"></div></div><div class="in">
+<div class="name"><b>${k}</b><span data-r="name">Load a song from the list</span></div>
+<div class="lab"><span data-r="now">0:00</span><input type="range" data-r="seek" min="0" max="1000" value="0" aria-label="Position, deck ${k}"><output data-r="left">-0:00</output></div>
+<div class="row"><button class="play" data-r="play">Play</button><button data-r="back">-10 s</button><button data-r="fwd">+10 s</button><button data-r="start">Start</button></div>
+<div class="lab"><span>Volume</span><input type="range" data-r="vol" min="0" max="100" value="100" aria-label="Volume, deck ${k}"><output data-r="volo">100%</output></div>
+<div class="row"><select data-r="rate" aria-label="Speed, deck ${k}"><option value="1">Speed 1x</option></select><button data-r="tap">Tap BPM</button><button data-r="match">Match beat</button></div>
+<div class="row"><button data-cue="0">Cue 1</button><button data-cue="1">Cue 2</button><button data-cue="2">Cue 3</button><button data-r="wipe">Clear cues</button></div>
+<div class="row"><button data-r="lin">Loop start</button><button data-r="lout">Loop end</button><button data-r="loff">Loop off</button></div>
+</div></section>`).join('');
+
+const title=id=>store.songs.find(s=>s.id===id)?.t||'Song '+id;
+const other=k=>k==='A'?'B':'A';
+const live=()=>+$('xf').value<50?'A':'B';
+const playing=d=>d.ready&&[1,3].includes(d.p.getPlayerState());
+
+function volumes(){
+  const x=$('xf').value/100*Math.PI/2;
+  for(const k of ['A','B']){const d=D[k];if(d?.ready)d.p.setVolume(Math.round(d.vol*(k==='A'?Math.cos(x):Math.sin(x))))}
+  $('go').textContent='Mix to '+other(live());
+}
+function cues(d){d.el.querySelectorAll('[data-cue]').forEach((b,i)=>{const t=store.cues[d.id]?.[i];b.textContent=t==null?'Cue '+(i+1):mmss(t);b.classList.toggle('on',t!=null)})}
+function load(k,id,play){
+  const d=D[k];if(!d?.ready){say('The YouTube player is still loading. Try again in a moment.',1);return}
+  d.id=id;d.loop=[null,null];d.bpm=0;d.taps=[];d.r.name.textContent=title(id);d.r.tap.textContent='Tap BPM';loopUI(d);cues(d);
+  d.p[play?'loadVideoById':'cueVideoById'](id);d.p.setPlaybackRate(1);d.r.rate.value='1';
+  const i=store.songs.findIndex(s=>s.id===id);if(i>=0)pos=i+1;
+}
+function loopUI(d){d.r.lin.classList.toggle('on',d.loop[0]!=null);d.r.lout.classList.toggle('on',d.loop[1]!=null)}
+function next(){
+  const n=store.songs.length,on=D[live()].id;
+  for(let i=0;i<n;i++){const s=store.songs[(pos+i)%n];if(!s.bad&&(s.id!==on||n===1))return s.id}
+}
+function mix(){
+  if(fade)return;
+  const to=other(live()),t=D[to];
+  if(!t?.ready)return;
+  if(!t.id||t.p.getPlayerState()===0){const id=next();if(!id)return say('Add some songs first.',1);load(to,id,true)}else t.p.playVideo();
+  fade={from:+$('xf').value,to:to==='B'?100:0,at:Date.now(),ms:$('secs').value*1000,old:other(to)};
+}
+function rates(d){
+  const l=(d.p.getAvailablePlaybackRates()||[1]).filter(r=>r>=.5&&r<=2);
+  if(l.length<2||d.r.rate.options.length===l.length)return;
+  const v=d.p.getPlaybackRate();d.r.rate.innerHTML=l.map(r=>`<option value="${+r}">Speed ${+r}x</option>`).join('');d.r.rate.value=v;
+}
+
+function wire(k){
+  const el=$('d'+k),r={};el.querySelectorAll('[data-r]').forEach(e=>r[e.dataset.r]=e);
+  const d=D[k]={k,el,r,vol:100,loop:[null,null],taps:[],bpm:0,id:null,ready:false,drag:false};
+  const on=(n,f,e='click')=>r[n].addEventListener(e,()=>{if(d.ready)f()});
+  const has=f=>()=>d.id?f():say('Load a song on deck '+k+' first.',1);
+  on('play',has(()=>playing(d)?d.p.pauseVideo():d.p.playVideo()));
+  on('back',has(()=>d.p.seekTo(Math.max(0,d.p.getCurrentTime()-10),true)));
+  on('fwd',has(()=>d.p.seekTo(d.p.getCurrentTime()+10,true)));
+  on('start',has(()=>d.p.seekTo(0,true)));
+  r.seek.addEventListener('input',()=>d.drag=true);
+  r.seek.addEventListener('change',()=>{d.drag=false;if(d.id&&d.ready)d.p.seekTo(r.seek.value/1000*d.p.getDuration(),true)});
+  r.vol.addEventListener('input',()=>{d.vol=+r.vol.value;r.volo.textContent=d.vol+'%';volumes()});
+  on('rate',()=>d.p.setPlaybackRate(+r.rate.value),'change');
+  on('tap',()=>{const n=Date.now();if(n-d.taps.at(-1)>2500)d.taps=[];d.taps.push(n);d.taps=d.taps.slice(-12);
+    if(d.taps.length>3){d.bpm=60000*(d.taps.length-1)/(n-d.taps[0])/d.p.getPlaybackRate();r.tap.textContent=Math.round(d.bpm*d.p.getPlaybackRate())+' BPM'}else r.tap.textContent='Keep tapping'});
+  on('match',()=>{const o=D[other(k)];if(!d.bpm||!o.bpm)return say('Tap the beat on both decks first, at least 4 taps each.',1);
+    const want=o.bpm*o.p.getPlaybackRate()/d.bpm,l=d.p.getAvailablePlaybackRates(),b=l.reduce((a,c)=>Math.abs(c-want)<Math.abs(a-want)?c:a);
+    d.p.setPlaybackRate(b);r.rate.value=b;r.tap.textContent=Math.round(d.bpm*b)+' BPM';say(`Deck ${k} set to ${b}x, the closest speed YouTube offers (exact match would be ${want.toFixed(2)}x).`)});
+  el.querySelectorAll('[data-cue]').forEach((b,i)=>b.addEventListener('click',has(()=>{const c=store.cues[d.id]??=[];
+    if(c[i]==null){c[i]=d.p.getCurrentTime();save();cues(d)}else{d.p.seekTo(c[i],true);d.p.playVideo()}})));
+  on('wipe',()=>{delete store.cues[d.id];save();cues(d)});
+  on('lin',has(()=>{d.loop=[d.p.getCurrentTime(),null];loopUI(d)}));
+  on('lout',has(()=>{const t=d.p.getCurrentTime();if(d.loop[0]==null||t-d.loop[0]<.5)return say('Press Loop start first, then Loop end a little later.',1);d.loop[1]=t;loopUI(d);d.p.seekTo(d.loop[0],true)}));
+  on('loff',()=>{d.loop=[null,null];loopUI(d)});
+  d.p=new YT.Player('yt'+k,{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,origin:location.origin},events:{
+    onReady(){d.ready=true;volumes()},
+    onStateChange(e){r.play.textContent=[1,3].includes(e.data)?'Pause':'Play';if(e.data===1){rates(d);volumes()}},
+    onError(e){if(importing||!d.id)return;
+      const s=store.songs.find(s=>s.id===d.id);
+      if([2,5,100,101,150].includes(e.data)&&s){if(e.data!==5)s.bad=1;save();draw()}
+      say(e.data===153?'YouTube refused the player. Open this page from a website address, not as a file.':`"${title(d.id)}" can't be played outside YouTube.`+($('auto').checked?' Skipping it.':''),1);
+      d.id=null;if($('auto').checked){const id=next();if(id)load(k,id,!!fade||k===live())}}
+  }});
+}
+
+setInterval(()=>{
+  if(fade){const f=Math.min(1,(Date.now()-fade.at)/fade.ms);$('xf').value=fade.from+(fade.to-fade.from)*f;volumes();
+    if(f===1){const o=D[fade.old];fade=null;o.p.pauseVideo();o.id=null;o.r.name.textContent='Load a song from the list';cues(o)}}
+  for(const k of ['A','B']){const d=D[k];if(!d?.ready||!d.id)continue;
+    const t=d.p.getCurrentTime()||0,n=d.p.getDuration()||0;
+    if(d.loop[1]!=null&&t>=d.loop[1])d.p.seekTo(d.loop[0],true);
+    if(!d.drag)d.r.seek.value=n?t/n*1000:0;
+    d.r.now.textContent=mmss(t);d.r.left.textContent='-'+mmss(n-t);
+    if($('auto').checked&&!fade&&k===live()&&n){
+      const left=(n-t)/(d.p.getPlaybackRate()||1),s=+$('secs').value,o=D[other(k)],st=d.p.getPlayerState();
+      if(st===1&&left<s+20&&!o.id){const id=next();if(id)load(o.k,id,false)}
+      if(st===0||(st===1&&left<=s+.5&&d.loop[1]==null))mix();
+    }}
+},150);
+
+function draw(){
+  const q=$('find').value.toLowerCase(),l=store.songs.filter(s=>(s.t||'').toLowerCase().includes(q));
+  $('count').textContent=store.songs.length+(store.songs.length===1?' song':' songs');
+  $('songs').replaceChildren(...l.map(s=>{const li=document.createElement('li');li.className=s.bad?'bad':'';
+    li.innerHTML='<img alt="" loading="lazy"><div><p></p><small></small></div><div class="row"><button class="A">A</button><button class="B">B</button></div>';
+    li.querySelector('img').src='https://i.ytimg.com/vi/'+encodeURIComponent(s.id)+'/mqdefault.jpg';
+    li.querySelector('p').textContent=title(s.id);li.querySelector('small').textContent=s.bad?'Not playable outside YouTube':s.by||'';
+    li.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-label','Load on deck '+b.className);b.onclick=()=>load(b.className,s.id,false)});return li}));
+}
+async function names(){
+  const todo=store.songs.filter(s=>!s.t);
+  const one=async s=>{const v=encodeURIComponent('https://www.youtube.com/watch?v='+s.id);
+    for(const u of ['https://www.youtube.com/oembed?format=json&url=','https://noembed.com/embed?url='])try{const j=await(await fetch(u+v)).json();if(j.title){s.t=j.title;s.by=j.author_name;return}}catch(e){}};
+  await Promise.all(Array.from({length:6},async()=>{while(todo.length){await one(todo.shift());if(todo.length%6===0)draw()}}));
+  save();draw();for(const k of ['A','B'])if(D[k]?.id)D[k].r.name.textContent=title(D[k].id);
+}
+function put(ids){let n=0;for(const id of ids)if(id&&!store.songs.some(s=>s.id===id)){store.songs.push({id});n++}
+  save();draw();names();say(n?`Added ${n} ${n===1?'song':'songs'}. Tap A or B beside a song to load it.`:'Those songs are already in the list.')}
+$('add').addEventListener('submit',e=>{e.preventDefault();
+  const v=$('url').value.trim(),list=v.match(/[?&]list=([\w-]+)/)?.[1]||v.match(/^(?:PL|OL|UU|FL)[\w-]{10,}$/)?.[0],vid=v.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/)?.[1];
+  if(!list){if(vid){put([vid]);$('url').value=''}else say('Paste a YouTube link that contains a playlist or a video.',1);return}
+  if(/^(WL|LL|LM)$/.test(list)||/^RD/.test(list))return say('Watch Later, Liked videos and YouTube mixes are private to you. Save those songs to a normal playlist set to Unlisted.',1);
+  if(importing)return;
+  const d=['B','A'].map(k=>D[k]).find(d=>d?.ready&&!d.id);
+  if(!d)return say(D.A?.ready?'Both decks are in use. Finish a mix first, then add the playlist.':'The YouTube player is still loading. Try again in a moment.',1);
+  importing=true;say('Reading the playlist...');d.p.cuePlaylist({listType:'playlist',list});
+  const old=(d.p.getPlaylist()||[]).join(),t0=Date.now(),w=setInterval(()=>{const l=d.p.getPlaylist()||[];
+    if(l.length&&(l.join()!==old||Date.now()-t0>3000)){clearInterval(w);importing=false;d.p.stopVideo();put(l);$('url').value=''}
+    else if(Date.now()-t0>12000){clearInterval(w);importing=false;say('That playlist could not be read. In YouTube, set it to Public or Unlisted, then try again.',1)}},300);
+});
+$('xf').addEventListener('input',()=>{fade=null;volumes()});
+$('go').addEventListener('click',mix);
+$('find').addEventListener('input',draw);
+$('shuffle').addEventListener('click',()=>{const a=store.songs;for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}pos=0;save();draw()});
+let sure=0;$('clear').addEventListener('click',()=>{if(!sure){sure=setTimeout(()=>{sure=0;$('clear').textContent='Clear list'},3000);$('clear').textContent='Tap again to clear';return}
+  clearTimeout(sure);sure=0;$('clear').textContent='Clear list';store.songs=[];pos=0;save();draw()});
+$('auto').addEventListener('change',()=>{if(!$('auto').checked)return;const d=D[live()];
+  if(!d?.ready||!store.songs.length){$('auto').checked=false;return say('Add some songs first.',1)}
+  if(!d.id){const id=next();if(id)load(d.k,id,true)}else if(!playing(d))d.p.playVideo();say('Auto DJ is on. It fades into the next song before each one ends.')});
+const note=t=>{$('note').hidden=false;$('note').textContent=t};
+if(location.protocol==='file:')note('YouTube does not play inside a page opened as a file. Put this page on GitHub Pages or Render and open it from there.');
+else if(/iPhone|iPad|Android/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))note('Phones and tablets often play only one video at a time, and iPhones ignore volume changes from a page. For real mixing, use a computer.');
+draw();names();
+window.onYouTubeIframeAPIReady=()=>{wire('A');wire('B')};
+const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>say('YouTube could not be reached. Check your connection or ad blocker, then reload.',1);document.head.append(s);
+}
+</script>
+</body>
+</html>
